@@ -1,17 +1,35 @@
 
+
+
 from flask import Flask, render_template, request
 import pandas as pd
 import pickle
+from pathlib import Path
 
-app = Flask(__name__)
+# Correct project folder
+BASE_DIR = Path(r"C:\Users\bhosa\Student_Final_Marks_Prediction")
 
-# Load trained model
-with open("student_marks_model.pkl", "rb") as file:
+app = Flask(
+    __name__,
+    template_folder=str(BASE_DIR / "templates")
+)
+
+# Load trained ML model
+MODEL_PATH = BASE_DIR / "student_marks_model.pkl"
+
+with open(MODEL_PATH, "rb") as file:
     model = pickle.load(file)
 
-@app.route("/")
+print("ML Model loaded successfully!")
+print("Model features:", model.feature_names_in_)
+
+@app.route("/", methods=["GET"])
 def home():
-    return render_template("index.html", prediction=None, error=None)
+    return render_template(
+        "index.html",
+        prediction=None,
+        error=None
+    )
 
 @app.route("/predict", methods=["POST"])
 def predict():
@@ -21,14 +39,18 @@ def predict():
         study_hours = float(request.form["Study_Hours"])
         assignment = float(request.form["Assignment"])
 
+        # Match model training feature order
         input_data = pd.DataFrame({
+            "Study_Hours": [study_hours],
             "Attendance": [attendance],
             "Previous_Marks": [previous_marks],
-            "Study_Hours": [study_hours],
             "Assignment": [assignment]
         })
 
-        prediction = round(float(model.predict(input_data)[0]), 2)
+        prediction = float(model.predict(input_data)[0])
+        prediction = round(prediction, 2)
+
+        print("Prediction:", prediction)
 
         return render_template(
             "index.html",
@@ -37,6 +59,8 @@ def predict():
         )
 
     except Exception as e:
+        print("ERROR:", str(e))
+
         return render_template(
             "index.html",
             prediction=None,
@@ -44,4 +68,9 @@ def predict():
         )
 
 if __name__ == "__main__":
-    app.run(debug=True, use_reloader=False)
+    app.run(
+        host="127.0.0.1",
+        port=5000,
+        debug=False,
+        use_reloader=False
+    )
